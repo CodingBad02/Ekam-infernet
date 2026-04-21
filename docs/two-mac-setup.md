@@ -11,6 +11,32 @@ Both Macs must be on the same LAN and able to ping each other.
 
 ---
 
+## 0. macOS 15+ Local Network permission — READ THIS FIRST
+
+On macOS Sequoia (15) and later (including Tahoe 26), **third-party apps must be granted "Local Network" access before they can connect to LAN peers**. Without it, `socket.connect()` to any `192.168.x.x` / `10.x.x.x` peer fails silently with `OSError: [Errno 65] No route to host`. `ping` and `nc` still work (they're Apple-signed), which makes this *extremely* confusing to diagnose.
+
+**Symptom:** the API registers no mDNS peers and `curl` to a worker's IP from within Python returns "No route to host", but `ping` succeeds.
+
+### Fix
+
+1. From the terminal you'll run `infernet` in, trigger a LAN connection attempt:
+   ```bash
+   uv run python -c "import socket; s=socket.socket(); s.settimeout(3); s.connect(('<peer-ip>', 50051))"
+   ```
+2. macOS should show a prompt: **"iTerm (or Terminal) would like to find and connect to devices on your local network."** Click **Allow**.
+3. If no prompt appears (sometimes it was dismissed previously, silently denied), try:
+   ```bash
+   sudo tccutil reset All com.googlecode.iterm2   # for iTerm
+   sudo tccutil reset All com.apple.Terminal      # for Terminal.app
+   ```
+   Then quit the terminal completely (Cmd+Q), reopen, and repeat step 1.
+4. Alternative: open **System Settings → Privacy & Security → Local Network**, find your terminal app in the list, and toggle it **on**. The app only appears after at least one LAN attempt has been made, so run step 1 first.
+5. Known bug: `sudo tccutil reset LocalNetwork` (the scoped form) sometimes fails on macOS 26 with `tccutil: Failed to reset LocalNetwork`. Use `reset All <bundle-id>` instead.
+
+**Once fixed**, Python sockets can reach LAN peers, mDNS discovery works, and the rest of this runbook is business as usual.
+
+---
+
 ## 1. Network sanity check
 
 From each Mac, ping the other:
@@ -186,7 +212,8 @@ curl http://192.168.1.4:8080/v1/chat/completions \
 
 | Symptom | Fix |
 |---|---|
-| `/v1/nodes` stays empty | macOS Firewall is blocking mDNS. System Settings → Network → Firewall → Options → allow `python`. |
+| `/v1/nodes` stays empty, `No route to host` in logs | **macOS Local Network permission denied for your terminal.** See section 0 above. |
+| `/v1/nodes` stays empty with no socket errors | macOS Firewall is blocking mDNS. System Settings → Network → Firewall → Options → allow `python`. |
 | "No route to host" spam in worker log | mDNS socket retry, usually benign once announce succeeds. If services never show up in `dns-sd -B _infernet._tcp`, check firewall. |
 | M2 OOMs on model load | 8 GB is tight. Use `Llama-3.2-1B-Instruct-4bit` instead, close other apps, or skip the M2 and run in M5-only single-node mode. |
 | Workers register but requests 404 | Check each worker's `loaded_model` in `/v1/nodes`. The request's `model` field must match exactly (full HF path like `mlx-community/...`). |

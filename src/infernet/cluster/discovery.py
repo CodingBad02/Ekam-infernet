@@ -6,7 +6,7 @@ import socket
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from zeroconf import ServiceInfo, ServiceStateChange
+from zeroconf import InterfaceChoice, IPVersion, ServiceInfo, ServiceStateChange
 from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo, AsyncZeroconf
 
 log = logging.getLogger("infernet.discovery")
@@ -49,7 +49,13 @@ class DiscoveryService:
     """
 
     def __init__(self) -> None:
-        self._azc = AsyncZeroconf()
+        # macOS + zeroconf default (InterfaceChoice.All, dual-stack) hits
+        # "No route to host" on some loopback/virtual interfaces and silently
+        # drops peer announces. Pin to the default interface + IPv4 only.
+        self._azc = AsyncZeroconf(
+            interfaces=InterfaceChoice.Default,
+            ip_version=IPVersion.V4Only,
+        )
         self._announced: ServiceInfo | None = None
         self._browser: AsyncServiceBrowser | None = None
         self._pending_tasks: set[asyncio.Task[None]] = set()
