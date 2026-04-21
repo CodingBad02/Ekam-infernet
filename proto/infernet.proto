@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package infernet.v1;
+
+// Worker is the per-Mac inference service. An API node holds a client per worker
+// and calls Generate / GetStatus. In M2 the worker runs on 127.0.0.1; M3 moves it
+// to LAN peers discovered via mDNS.
+service Worker {
+  // Liveness + node metadata. Cheap; safe to call frequently as a heartbeat.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+
+  // Server-streaming token generation. One request, many GenerateChunk responses,
+  // terminated by a chunk with finished=true.
+  rpc Generate(GenerateRequest) returns (stream GenerateChunk);
+}
+
+message GetStatusRequest {}
+
+message GetStatusResponse {
+  string chip = 1;
+  double ram_gb = 2;
+  double available_ram_gb = 3;
+  string macos_version = 4;
+  string mlx_version = 5;
+  // Empty string if no model is loaded yet.
+  string loaded_model = 6;
+}
+
+message Message {
+  string role = 1;
+  string content = 2;
+}
+
+message GenerateRequest {
+  string model = 1;
+  repeated Message messages = 2;
+  // Optionals are modeled with `optional` so zero-values vs unset are distinct.
+  optional int32 max_tokens = 3;
+  optional float temperature = 4;
+  optional float top_p = 5;
+}
+
+message GenerateChunk {
+  // Incremental decoded text for this step. Empty allowed (tokenizer artefacts).
+  string text = 1;
+  int32 token = 2;
+  // True on the terminal chunk; at that point `finish_reason` is populated and
+  // `text` is empty.
+  bool finished = 3;
+  // "stop" | "length" | "" — only meaningful when finished=true.
+  string finish_reason = 4;
+}

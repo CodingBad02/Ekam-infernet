@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+
+# Virtualenvs
+.venv/
+venv/
+env/
+
+# uv / tool caches
+.ruff_cache/
+.pytest_cache/
+.pyright/
+.mypy_cache/
+
+# Runtime / dev state
+.run/
+*.log
+*.pid
+
+# Claude Code — personal overrides only; .claude/settings.json is checked in
+.claude/settings.local.json
+.claude/skills/
+
+# Skills are restored from skills-lock.json via `npx skills install`
+.agents/
+
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Model weights should come from HF cache, not the repo
+*.safetensors
+*.gguf
+*.bin
