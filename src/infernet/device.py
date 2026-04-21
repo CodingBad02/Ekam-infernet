@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import platform
 import subprocess
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ class DeviceProfile:
     mlx_version: str
 
 
+@functools.cache
 def _chip_name() -> str:
     try:
         out = subprocess.check_output(
@@ -27,11 +29,17 @@ def _chip_name() -> str:
         return platform.processor() or "unknown"
 
 
+@functools.cache
 def _mlx_version() -> str:
     try:
         return version("mlx")
     except PackageNotFoundError:
         return "unknown"
+
+
+@functools.cache
+def _macos_version() -> str:
+    return platform.mac_ver()[0] or "unknown"
 
 
 def profile_device() -> DeviceProfile:
@@ -40,6 +48,6 @@ def profile_device() -> DeviceProfile:
         chip=_chip_name(),
         ram_gb=round(vm.total / (1024**3), 2),
         available_ram_gb=round(vm.available / (1024**3), 2),
-        macos_version=platform.mac_ver()[0] or "unknown",
+        macos_version=_macos_version(),
         mlx_version=_mlx_version(),
     )

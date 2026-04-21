@@ -45,7 +45,11 @@ class FakeEngine:
         yield TokenChunk(text="", token=-1, finished=True, finish_reason="stop")
 
 
-async def _start_worker(engine: FakeEngine) -> tuple[grpc.aio.Server, str]:
+async def spawn_test_worker(engine: FakeEngine) -> tuple[grpc.aio.Server, str]:
+    """Start an in-process grpc.aio Worker server bound to a free loopback port.
+
+    Caller is responsible for calling `await server.stop(grace=...)` when done.
+    """
     server = grpc.aio.server()
     pb_grpc.add_WorkerServicer_to_server(WorkerServicer(engine), server)  # type: ignore[arg-type]
     port = server.add_insecure_port("127.0.0.1:0")
@@ -60,7 +64,7 @@ async def fake_engine() -> FakeEngine:
 
 @pytest.fixture
 async def worker_address(fake_engine: FakeEngine) -> AsyncIterator[str]:
-    server, addr = await _start_worker(fake_engine)
+    server, addr = await spawn_test_worker(fake_engine)
     try:
         yield addr
     finally:

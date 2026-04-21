@@ -41,9 +41,7 @@ def create_app(
         await registry.start()
 
         for node_id, addr in static_workers or []:
-            host, port_s = addr.rsplit(":", 1)
-            ad = Advertisement(node_id=node_id, host=host, grpc_port=int(port_s))
-            await registry.add_from_ad(ad)
+            await registry.add_from_ad(Advertisement.from_address(node_id, addr))
 
         discovery: DiscoveryService | None = None
         if use_mdns:

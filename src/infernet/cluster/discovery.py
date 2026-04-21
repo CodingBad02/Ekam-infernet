@@ -27,6 +27,12 @@ class Advertisement:
     host: str
     grpc_port: int
 
+    @classmethod
+    def from_address(cls, node_id: str, address: str) -> Advertisement:
+        """Build from a 'host:port' string. IPv6 addresses would need bracket handling."""
+        host, port_s = address.rsplit(":", 1)
+        return cls(node_id=node_id, host=host, grpc_port=int(port_s))
+
 
 def _local_host_ip() -> str:
     """Best-effort LAN IP for mDNS announce. Falls back to hostname lookup."""

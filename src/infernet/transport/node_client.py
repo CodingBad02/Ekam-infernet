@@ -56,15 +56,18 @@ class NodeClient:
             raise NodeUnavailableError(f"node client for {self._target} is not connected")
         return self._stub
 
+    def _unavailable_from(self, exc: grpc.aio.AioRpcError) -> NodeUnavailableError:
+        return NodeUnavailableError(
+            f"worker at {self._target} unavailable: {exc.details() or exc.code().name}"
+        )
+
     async def get_status(self) -> WorkerStatus:
         stub = self._stub_or_raise()
         try:
             resp = await stub.GetStatus(pb.GetStatusRequest(), timeout=5.0)
         except grpc.aio.AioRpcError as exc:
             if exc.code() in _UNAVAILABLE_CODES:
-                raise NodeUnavailableError(
-                    f"worker at {self._target} unavailable: {exc.details() or exc.code().name}"
-                ) from exc
+                raise self._unavailable_from(exc) from exc
             raise
         return WorkerStatus(
             chip=resp.chip,
@@ -106,7 +109,5 @@ class NodeClient:
                 )
         except grpc.aio.AioRpcError as exc:
             if exc.code() in _UNAVAILABLE_CODES:
-                raise NodeUnavailableError(
-                    f"worker at {self._target} unavailable: {exc.details() or exc.code().name}"
-                ) from exc
+                raise self._unavailable_from(exc) from exc
             raise
